@@ -31,6 +31,7 @@ const MAX_UPLOAD = 64 * 1024 * 1024;
 
 const ALLOWED_ORIGINS = [
   "https://pgoutzeris-stack.github.io",
+  "https://roots-intranet.app",
   `http://127.0.0.1:${PORT}`,
   `http://localhost:${PORT}`,
   "tauri://localhost",
