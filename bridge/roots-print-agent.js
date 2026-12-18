@@ -44,7 +44,8 @@ const SUPABASE_URL = process.env.ROOTS_SUPABASE_URL || "https://csmguwcvzreefluh
 const SUPABASE_ANON_KEY =
   process.env.ROOTS_SUPABASE_ANON_KEY ||
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNzbWd1d2N2enJlZWZsdWhhaHl1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY5NjM0ODcsImV4cCI6MjA5MjUzOTQ4N30.Fiafx7XBaQZXUX3bKQIBH7znBHx3B51yL-bftOHsL4Q";
-const POLL_MS = Number(process.env.ROOTS_PRINT_POLL_MS || 2000);
+// 30 s: jede Abfrage ist ein Supabase-Logeintrag (Free-Plan 1 GB/Monat).
+const POLL_MS = Number(process.env.ROOTS_PRINT_POLL_MS || 30000);
 const HELLO_MS = Number(process.env.ROOTS_PRINT_HELLO_MS || 60000);
 const MAX_PAGE_BYTES = 25 * 1024 * 1024;
 
@@ -353,7 +354,7 @@ async function hello() {
 async function tick() {
   if (Date.now() - lastHello > HELLO_MS) await hello();
   const job = await rpc("print_agent_next_job", { p_token: TOKEN });
-  if (!job) return;
+  if (!job) return false;
   log(`Auftrag ${job.kind} ${job.id} von ${job.requested_email || "?"}`);
   try {
     const result =
@@ -365,6 +366,7 @@ async function tick() {
     await rpc("print_agent_finish_job", { p_token: TOKEN, p_job: job.id, p_status: "error", p_error: error }).catch(() => {});
     log(`Auftrag ${job.id} fehlgeschlagen: ${error.message}`);
   }
+  return true;
 }
 
 async function main() {
@@ -392,7 +394,8 @@ async function main() {
 
   while (!stopping) {
     try {
-      await tick();
+      // Nach einem Auftrag sofort weiterfragen, damit eine Warteschlange zuegig abgearbeitet wird.
+      if (await tick()) continue;
     } catch (e) {
       if (/nicht freigeschaltet/i.test(e.message)) {
         // Warten, bis ein Admin den Hash eingetragen hat.
